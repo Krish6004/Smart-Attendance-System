@@ -1,35 +1,39 @@
 import os
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
-try:
-    import tensorflow as tf
-    tf.config.set_visible_devices([], 'GPU')
-    tf.get_logger().setLevel('ERROR')
-except Exception:
-    pass
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
+import threading
 # pyrefly: ignore [missing-import]
 import cv2
 import numpy as np
 import logging
-# pyrefly: ignore [missing-import]
-from mtcnn import MTCNN
 
 logger = logging.getLogger(__name__)
 
-# Initialize MTCNN detector as a singleton/module-level variable
+# Initialize MTCNN detector as a thread-safe lazy singleton
 _detector = None
+_detector_lock = threading.Lock()
 
 def get_detector():
     global _detector
     if _detector is None:
-        logger.info("Initializing MTCNN Face Detector...")
-        try:
-            _detector = MTCNN()
-            logger.info("MTCNN Face Detector initialized successfully.")
-        except Exception as e:
-            logger.error(f"Error initializing MTCNN detector: {e}")
-            raise e
+        with _detector_lock:
+            if _detector is None:
+                logger.info("Initializing MTCNN Face Detector...")
+                try:
+                    import tensorflow as tf
+                    try:
+                        tf.config.set_visible_devices([], 'GPU')
+                    except Exception:
+                        pass
+                    tf.get_logger().setLevel('ERROR')
+                    # pyrefly: ignore [missing-import]
+                    from mtcnn import MTCNN
+                    _detector = MTCNN()
+                    logger.info("MTCNN Face Detector initialized successfully.")
+                except Exception as e:
+                    logger.error(f"Error initializing MTCNN detector: {e}")
+                    raise e
     return _detector
 
 def detect_faces(image_bgr, max_dim=260):

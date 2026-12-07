@@ -1,11 +1,8 @@
 import os
 # Force TensorFlow to run on CPU to avoid Metal Performance Shaders (MPS) Graph crashes on Apple Silicon
-os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-try:
-    import tensorflow as tf
-    tf.config.set_visible_devices([], 'GPU')
-except Exception:
-    pass
+# and keep memory footprint low before ML models are lazily loaded.
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "-1")
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 import logging
 from flask import Flask, render_template, redirect, url_for, session, jsonify, request

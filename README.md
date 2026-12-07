@@ -134,19 +134,23 @@ DEBUG=True
 
 ---
 
-## Deployment (Render / Docker)
+## Deployment (Free Tier / Render / Hugging Face Spaces / Docker)
 
 This is a server-rendered Flask application (templates + API + ML pipeline) and deploys as a single Python or Docker Web Service.
 
-### Render (Blueprint via `render.yaml`)
-1. Push this repository to GitHub and create a new **Blueprint** or **Web Service** in Render.
-2. Set `MONGO_URI` to your MongoDB Atlas connection string (without `MONGO_URI`, the app falls back to in-memory `mongomock`, which does not persist across restarts).
+### Option 1: Hugging Face Spaces (Recommended 100% Free Tier — 16 GB RAM)
+- Hugging Face Spaces' free Docker tier provides **16 GB RAM / 2 vCPU** for free, which comfortably runs TensorFlow + FaceNet + MTCNN + TFLite FaceMesh without Out-Of-Memory crashes.
+- Create a new **Docker** Space, push/connect this repo, set `PORT=7860`, `MONGO_URI`, and `SECRET_KEY` in Space Variables/Secrets.
+
+### Option 2: Render Free Tier (via `render.yaml` or Docker)
+1. Push this repository to GitHub and create a new **Web Service** (or **Blueprint**) in Render on the **Free** plan.
+2. Set `MONGO_URI` to your MongoDB Atlas connection string (without `MONGO_URI`, the app falls back to in-memory `mongomock`, which does not persist across restarts) and `SECRET_KEY` to a random string.
 3. Build & Start commands (configured in [render.yaml](render.yaml) and [Procfile](Procfile)):
-   - **Build Command**: `./build.sh`
+   - **Build Command**: `./build.sh` (or `Docker` runtime using [Dockerfile](Dockerfile))
    - **Start Command**: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120`
    - **Health Check Path**: `/health`
 
-> Note: Loading TensorFlow, FaceNet, MTCNN, and the TFLite FaceMesh model typically requires more than 512 MB RAM, so a plan with at least 2 GB RAM (e.g., Render Standard) is recommended. Keep `--workers 1` so in-memory liveness/registration sessions and model caches remain shared in one process.
+> Note on Render's 512 MB Free RAM limit: TensorFlow is loaded lazily so the web server, dashboards, manual attendance, and reports start at ~117 MB RAM. However, live face recognition (TensorFlow + MTCNN + FaceNet) peaks around ~750 MB RAM, which can exceed Render's 512 MB free limit when camera recognition runs. For full live ML recognition on a free tier, use Hugging Face Spaces (16 GB RAM free).
 
 ### Docker
 ```bash
