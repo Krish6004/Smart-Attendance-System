@@ -134,6 +134,28 @@ DEBUG=True
 
 ---
 
+## Deployment (Render / Docker)
+
+This is a server-rendered Flask application (templates + API + ML pipeline) and deploys as a single Python or Docker Web Service.
+
+### Render (Blueprint via `render.yaml`)
+1. Push this repository to GitHub and create a new **Blueprint** or **Web Service** in Render.
+2. Set `MONGO_URI` to your MongoDB Atlas connection string (without `MONGO_URI`, the app falls back to in-memory `mongomock`, which does not persist across restarts).
+3. Build & Start commands (configured in [render.yaml](render.yaml) and [Procfile](Procfile)):
+   - **Build Command**: `./build.sh`
+   - **Start Command**: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120`
+   - **Health Check Path**: `/health`
+
+> Note: Loading TensorFlow, FaceNet, MTCNN, and the TFLite FaceMesh model typically requires more than 512 MB RAM, so a plan with at least 2 GB RAM (e.g., Render Standard) is recommended. Keep `--workers 1` so in-memory liveness/registration sessions and model caches remain shared in one process.
+
+### Docker
+```bash
+docker build -t smart-attendance .
+docker run -p 5001:5001 -e MONGO_URI="your-mongodb-uri" -e SECRET_KEY="your-secret" smart-attendance
+```
+
+---
+
 ## Testing
 
 Run unit tests:

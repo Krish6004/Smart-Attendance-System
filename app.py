@@ -8,11 +8,15 @@ except Exception:
     pass
 
 import logging
-from flask import Flask, render_template, redirect, url_for, session
+from flask import Flask, render_template, redirect, url_for, session, jsonify, request
 from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from database.db_init import db
 from database.models import UserModel
+
+# Ensure logs directory exists before configuring FileHandler
+os.makedirs(os.path.join(Config.BASE_DIR, 'logs'), exist_ok=True)
 
 # Configure Logging
 logging.basicConfig(
@@ -28,6 +32,7 @@ logger = logging.getLogger(__name__)
 # Initialize Flask app
 app = Flask(__name__)
 app.config.from_object(Config)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 # Enable Cross-Origin Resource Sharing
 CORS(app)
@@ -44,6 +49,11 @@ app.register_blueprint(teacher_bp)
 app.register_blueprint(student_bp)
 app.register_blueprint(attendance_bp)
 app.register_blueprint(report_bp)
+
+# Health check endpoint for cloud deployment probes
+@app.route('/health')
+def health():
+    return jsonify({"status": "ok"}), 200
 
 # Root route logic
 @app.route('/')
@@ -66,6 +76,9 @@ def server_error(e):
 # Setup Seed Data on startup
 @app.before_request
 def setup_seed_data():
+    if request.path in ('/health', '/favicon.ico') or request.path.startswith('/static/'):
+        return
+
     # Only run once on startup
     if getattr(app, '_seed_done', False):
         return
@@ -77,16 +90,19 @@ def setup_seed_data():
             teacher = db.users.find_one({"role": "teacher"})
             if not teacher:
                 logger.info("No teacher user found. Creating default admin teacher...")
-                # Seed a default teacher login
+                admin_email = os.environ.get("DEFAULT_TEACHER_EMAIL", "teacher@smartattendance.com")
+                admin_password = os.environ.get("DEFAULT_TEACHER_PASSWORD", "password123")
                 UserModel.create_user(
-                    email="teacher@smartattendance.com",
-                    password="password123",
+                    email=admin_email,
+                    password=admin_password,
                     role="teacher"
                 )
-                logger.info("Default teacher seeded: teacher@smartattendance.com / password123")
+                logger.info(f"Default teacher seeded: {admin_email}")
         except Exception as e:
             logger.error(f"Error seeding database data: {e}")
 
 if __name__ == '__main__':
     logger.info("Starting Smart Attendance Application Server...")
-    app.run(host='0.0.0.0', port=5001, debug=True)
+    port = int(os.environ.get('PORT', 5001))
+    debug = os.environ.get('DEBUG', 'False').lower() == 'true'
+    app.run(host='0.0.0.0', port=port, debug=debug)

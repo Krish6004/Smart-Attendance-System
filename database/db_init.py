@@ -21,7 +21,11 @@ def get_db():
     try:
         # Establish Connection
         logger.info(f"Connecting to MongoDB with URI: {Config.MONGO_URI.split('@')[-1]}")  # Logs only host/db info for privacy
-        mongo_client = MongoClient(Config.MONGO_URI, serverSelectionTimeoutMS=5000)
+        client_kwargs = {"serverSelectionTimeoutMS": 5000}
+        if Config.MONGO_URI.startswith("mongodb+srv://") or "tls=true" in Config.MONGO_URI.lower() or "ssl=true" in Config.MONGO_URI.lower():
+            import certifi
+            client_kwargs["tlsCAFile"] = certifi.where()
+        mongo_client = MongoClient(Config.MONGO_URI, **client_kwargs)
         
         # Test Connection (force select server)
         mongo_client.admin.command('ping')

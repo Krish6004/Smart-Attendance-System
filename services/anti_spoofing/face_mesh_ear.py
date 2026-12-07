@@ -1,4 +1,6 @@
 import os
+import importlib.util
+import threading
 import cv2
 import numpy as np
 import logging
@@ -31,11 +33,15 @@ class FaceMeshEarDetector:
         
     def __init__(self, model_path=None):
         if model_path is None:
-            # Check local models dir first, then fallback to venv site-packages
+            # Check local models dir first, then dynamically check mediapipe if installed
             candidates = [
                 os.path.abspath(os.path.join(os.path.dirname(__file__), '../../models/face_landmark/face_landmark.tflite')),
-                os.path.abspath(os.path.join(os.path.dirname(__file__), '../../.venv/lib/python3.11/site-packages/mediapipe/modules/face_landmark/face_landmark.tflite'))
             ]
+            mp_spec = importlib.util.find_spec("mediapipe")
+            if mp_spec and mp_spec.origin:
+                candidates.append(
+                    os.path.join(os.path.dirname(mp_spec.origin), 'modules', 'face_landmark', 'face_landmark.tflite')
+                )
             for c in candidates:
                 if os.path.exists(c):
                     model_path = c
@@ -46,6 +52,7 @@ class FaceMeshEarDetector:
             
         logger.info(f"Loading FaceMesh TFLite model from {model_path}...")
         import tensorflow as tf
+        self._lock = threading.Lock()
         self.interpreter = tf.lite.Interpreter(model_path=model_path)
         self.interpreter.allocate_tensors()
         self.input_index = self.interpreter.get_input_details()[0]['index']
@@ -78,10 +85,10 @@ class FaceMeshEarDetector:
         resized = cv2.resize(crop_rgb, (192, 192)).astype(np.float32) / 255.0
         inp = np.expand_dims(resized, axis=0)
         
-        self.interpreter.set_tensor(self.input_index, inp)
-        self.interpreter.invoke()
-        
-        raw_mesh = self.interpreter.get_tensor(self.output_mesh_index).reshape(-1, 3)
+        with self._lock:
+            self.interpreter.set_tensor(self.input_index, inp)
+            self.interpreter.invoke()
+            raw_mesh = self.interpreter.get_tensor(self.output_mesh_index).reshape(-1, 3).copy()
         
         def _ear_3pt(p1, p4, t1, b1, t2, b2, t3, b3):
             """

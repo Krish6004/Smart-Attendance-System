@@ -7,6 +7,10 @@ load_dotenv()
 class Config:
     # Flask configuration
     SECRET_KEY = os.environ.get('SECRET_KEY', 'smart_attendance_super_secret_key_12345')
+    MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', 16 * 1024 * 1024))
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', 'False').lower() == 'true'
     
     # MongoDB configuration
     # By default, use local MongoDB or mock if MONGO_URI is not provided
@@ -18,6 +22,7 @@ class Config:
     DATASET_FOLDER = os.path.join(BASE_DIR, 'dataset')
     EMBEDDINGS_FOLDER = os.path.join(BASE_DIR, 'embeddings')
     REPORTS_DIR = os.path.join(BASE_DIR, 'reports')
+    LOGS_DIR = os.path.join(BASE_DIR, 'logs')
     
     # Session configurations
     ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg'}
@@ -35,6 +40,7 @@ os.makedirs(Config.UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(Config.DATASET_FOLDER, exist_ok=True)
 os.makedirs(Config.EMBEDDINGS_FOLDER, exist_ok=True)
 os.makedirs(Config.REPORTS_DIR, exist_ok=True)
+os.makedirs(Config.LOGS_DIR, exist_ok=True)
 os.makedirs(os.path.join(Config.REPORTS_DIR, 'daily'), exist_ok=True)
 os.makedirs(os.path.join(Config.REPORTS_DIR, 'monthly'), exist_ok=True)
 os.makedirs(os.path.join(Config.REPORTS_DIR, 'pdf'), exist_ok=True)
